@@ -4,6 +4,16 @@
 # Run manually: pre-commit run --all-files
 
 repos:
+  # Local policy hooks
+  - repo: local
+    hooks:
+      - id: ai-mention-blocker
+        name: Block assistant/tool mentions
+        entry: python3 scripts/check_no_ai_mentions.py
+        language: system
+        types: [text]
+        exclude: ^scripts/check_no_ai_mentions.py$
+
   # Ruff - Fast Python linter and formatter (replaces flake8, black, isort)
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.8.4
