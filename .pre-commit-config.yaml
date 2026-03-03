@@ -13,6 +13,24 @@ repos:
         language: system
         types: [text]
         exclude: ^scripts/check_no_ai_mentions.py$
+      - id: pytest-pre-push
+        name: pytest (pre-push)
+        entry: python3 -m pytest -q
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+      - id: mypy-pre-push
+        name: mypy (pre-push)
+        entry: python3 -m mypy src/big_red_button
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+      - id: package-check-pre-push
+        name: package build check (pre-push)
+        entry: sh -c 'python3 -m build && python3 -m twine check dist/*'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
 
   # Ruff - Fast Python linter and formatter (replaces flake8, black, isort)
   - repo: https://github.com/astral-sh/ruff-pre-commit
