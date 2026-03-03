@@ -1,25 +1,107 @@
-"""Snapshot creation and management."""
+"""Snapshot orchestration, persistence, and post-processing."""
+
+from __future__ import annotations
 
 import platform
 import subprocess  # nosec B404
 import textwrap
+import time
 import webbrowser
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Callable
 from urllib.parse import quote
 
 from . import collectors
+from .models import CollectorResult, Config, SnapshotBundle, SnapshotManifest
 from .utils import write_json, write_text
 
 
-def prompt_user_context() -> Dict[str, Any]:
-    """Prompt user for context about the performance issue.
+@dataclass(frozen=True)
+class CollectorSpec:
+    """Definition for an individual collector execution."""
 
-    Returns:
-        Dict containing user-provided context.
-    """
+    name: str
+    filename: str
+    runner: Callable[[Config], Any]
+    required: bool
+    timeout_seconds: int
+    collector_version: str = "1"
+
+
+COLLECTOR_REGISTRY: tuple[CollectorSpec, ...] = (
+    CollectorSpec(
+        name="system_info",
+        filename="system_info.json",
+        runner=lambda _config: collectors.collect_system_info(),
+        required=True,
+        timeout_seconds=5,
+    ),
+    CollectorSpec(
+        name="cpu_memory",
+        filename="cpu_memory.json",
+        runner=lambda config: collectors.collect_cpu_memory(
+            config.cpu_sample_count, config.cpu_sample_interval
+        ),
+        required=True,
+        timeout_seconds=120,
+    ),
+    CollectorSpec(
+        name="disks",
+        filename="disks.json",
+        runner=lambda _config: collectors.collect_disks(),
+        required=True,
+        timeout_seconds=20,
+    ),
+    CollectorSpec(
+        name="network",
+        filename="network.json",
+        runner=lambda config: collectors.collect_network(config.storage_hosts),
+        required=True,
+        timeout_seconds=30,
+    ),
+    CollectorSpec(
+        name="processes",
+        filename="processes.json",
+        runner=lambda config: collectors.collect_processes(config.max_processes),
+        required=True,
+        timeout_seconds=20,
+    ),
+    CollectorSpec(
+        name="gpu_info",
+        filename="gpu_info.json",
+        runner=lambda _config: collectors.collect_gpu_info(),
+        required=False,
+        timeout_seconds=30,
+    ),
+    CollectorSpec(
+        name="temperatures",
+        filename="temperatures.json",
+        runner=lambda _config: collectors.collect_temperatures(),
+        required=False,
+        timeout_seconds=10,
+    ),
+    CollectorSpec(
+        name="foreground_app",
+        filename="foreground_app.json",
+        runner=lambda _config: collectors.collect_foreground_app(),
+        required=False,
+        timeout_seconds=10,
+    ),
+    CollectorSpec(
+        name="installed_apps",
+        filename="installed_apps.json",
+        runner=lambda _config: collectors.detect_installed_apps(),
+        required=False,
+        timeout_seconds=15,
+    ),
+)
+
+
+def prompt_user_context() -> dict[str, Any]:
+    """Prompt user for context about the performance issue."""
     print()
     print("=" * 70)
     print("Performance Snapshot")
@@ -27,14 +109,12 @@ def prompt_user_context() -> Dict[str, Any]:
     print("This will collect system info and bundle it for support.")
     print()
 
-    # Question 1/4
     app_name = input(
         "1/4 Which app were you using? "
         "(e.g. Pro Tools, Resolve, Nuke, Houdini, Maya): "
     ).strip()
 
     print()
-    # Question 2/4
     print("2/4 Briefly describe what you were doing and what went wrong.")
     print("Type your description; end with an empty line:")
     print()
@@ -51,7 +131,6 @@ def prompt_user_context() -> Dict[str, Any]:
 
     description = "\n".join(lines).strip()
 
-    # Question 3/4
     print()
     print("3/4 Roughly how long had the issue been happening?")
     print("  1) < 1 minute")
@@ -68,7 +147,6 @@ def prompt_user_context() -> Dict[str, Any]:
     }
     duration = duration_map.get(dur_choice)
 
-    # Question 4/4
     print()
     print("4/4 How severe was the performance issue?")
     print("  1) Annoying but workable")
@@ -91,16 +169,61 @@ def prompt_user_context() -> Dict[str, Any]:
     }
 
 
-def create_snapshot(config: Dict[str, Any]) -> Path:
-    """Create a complete performance snapshot.
+def _run_collector(spec: CollectorSpec, config: Config) -> CollectorResult:
+    start = time.perf_counter()
+    try:
+        data = spec.runner(config)
+        ok = True
+        error = None
+    except Exception as e:
+        data = None
+        ok = False
+        error = str(e)
 
-    Args:
-        config: Configuration dict.
+    duration_ms = int((time.perf_counter() - start) * 1000)
+    return CollectorResult(
+        ok=ok,
+        data=data,
+        error=error,
+        duration_ms=duration_ms,
+        collector_version=spec.collector_version,
+    )
 
-    Returns:
-        Path to the snapshot directory.
-    """
-    snapshot_root = Path(config["snapshot_root"])
+
+def collect_snapshot_data(config: Config) -> SnapshotBundle:
+    """Collect all configured metrics into an in-memory snapshot bundle."""
+    print()
+    print("Collecting snapshot data...")
+
+    collector_files = {spec.name: spec.filename for spec in COLLECTOR_REGISTRY}
+    manifest = SnapshotManifest.create(
+        studio_name=config.studio_name,
+        host=platform.node(),
+        platform_name=f"{platform.system()} {platform.release()}",
+        collector_files=collector_files,
+    )
+
+    results: dict[str, CollectorResult] = {}
+    for spec in COLLECTOR_REGISTRY:
+        print(f"Collecting {spec.name}...")
+        result = _run_collector(spec, config)
+        results[spec.name] = result
+        if result.ok:
+            print(f"  {spec.name}: OK ({result.duration_ms}ms)")
+        else:
+            status = "FAILED" if spec.required else "SKIPPED/FAILED"
+            print(f"  {spec.name}: {status} ({result.duration_ms}ms)")
+
+    return SnapshotBundle(
+        manifest=manifest,
+        collectors=results,
+        user_context={},
+    )
+
+
+def write_snapshot(bundle: SnapshotBundle, config: Config) -> Path:
+    """Write snapshot bundle to disk and return snapshot directory path."""
+    snapshot_root = config.snapshot_root
     snapshot_root.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -108,109 +231,62 @@ def create_snapshot(config: Dict[str, Any]) -> Path:
     snap_dir.mkdir(parents=True, exist_ok=False)
 
     print()
-    print(f"Creating snapshot in: {snap_dir}")
-    print()
+    print(f"Writing snapshot in: {snap_dir}")
 
-    # Collect all data
-    print("Collecting system info...")
-    write_json(snap_dir / "system_info.json", collectors.collect_system_info())
+    for collector_name, result in bundle.collectors.items():
+        filename = bundle.manifest.collector_files[collector_name]
+        write_json(snap_dir / filename, result.to_dict())
 
-    print("Collecting CPU and memory info...")
-    write_json(
-        snap_dir / "cpu_memory.json",
-        collectors.collect_cpu_memory(
-            config["cpu_sample_count"], config["cpu_sample_interval"]
-        ),
-    )
+    write_json(snap_dir / "user_context.json", bundle.user_context)
+    write_json(snap_dir / "manifest.json", bundle.to_manifest_dict())
 
-    print("Collecting disk info...")
-    write_json(snap_dir / "disks.json", collectors.collect_disks())
-
-    print("Collecting network info...")
-    write_json(
-        snap_dir / "network.json",
-        collectors.collect_network(config.get("storage_hosts", [])),
-    )
-
-    print("Collecting process info...")
-    write_json(
-        snap_dir / "processes.json",
-        collectors.collect_processes(config["max_processes"]),
-    )
-
-    print("Collecting GPU info...")
-    write_json(snap_dir / "gpu_info.json", collectors.collect_gpu_info())
-
-    print("Collecting temperature info...")
-    write_json(
-        snap_dir / "temperatures.json", collectors.collect_temperatures()
-    )
-
-    print("Detecting foreground app...")
-    write_json(
-        snap_dir / "foreground_app.json", collectors.collect_foreground_app()
-    )
-
-    print("Detecting installed applications...")
-    write_json(
-        snap_dir / "installed_apps.json", collectors.detect_installed_apps()
-    )
-
-    # User context
-    user_context = prompt_user_context()
-    write_json(snap_dir / "user_context.json", user_context)
-
-    # Create README
-    readme = (
-        textwrap.dedent(f"""
-        Performance Snapshot
-        ====================
-
-        Studio: {config['studio_name']}
-        Created: {datetime.now().isoformat()}
-        Host: {platform.node()}
-        Platform: {platform.system()} {platform.release()}
-
-        Files:
-          - system_info.json        : OS, hardware, timestamps, boot time
-          - cpu_memory.json         : CPU samples, per-core usage, RAM, swap
-          - disks.json              : Mounted volumes, usage, I/O counters
-          - network.json            : NICs, throughput, storage host checks
-          - processes.json          : Top processes by CPU and memory
-          - gpu_info.json           : GPU utilization, VRAM, temperature
-          - temperatures.json       : System temperature sensors
-          - foreground_app.json     : Active application at capture time
-          - installed_apps.json     : Detected creative applications
-          - user_context.json       : User description of issue
-
-        Triage Steps:
-          1. Check user_context.json for user's description and app
-          2. Review cpu_memory.json for CPU/RAM saturation or spikes
-          3. Check processes.json for runaway processes
-          4. Review gpu_info.json for GPU throttling or VRAM issues
-          5. Check temperatures.json for thermal throttling
-          6. Review disks.json for storage capacity or I/O bottlenecks
-          7. Check network.json for storage connectivity issues
-
-    """).strip()
-        + "\n"
-    )
+    readme = _build_snapshot_readme(bundle, config)
     write_text(snap_dir / "README.txt", readme)
 
-    print()
-    print("Snapshot collection complete!")
+    print("Snapshot write complete!")
     return snap_dir
 
 
+def _build_snapshot_readme(bundle: SnapshotBundle, config: Config) -> str:
+    status_lines = []
+    for spec in COLLECTOR_REGISTRY:
+        result = bundle.collectors.get(spec.name)
+        if result and result.ok:
+            status = "OK"
+        elif spec.required:
+            status = "FAILED (required)"
+        else:
+            status = "FAILED (optional)"
+        status_lines.append(f"  - {spec.filename:<22} : {status}")
+
+    return (
+        textwrap.dedent(
+            f"""
+            Performance Snapshot
+            ====================
+
+            Studio: {config.studio_name}
+            Created: {datetime.now().isoformat()}
+            Host: {bundle.manifest.host}
+            Platform: {bundle.manifest.platform}
+
+            Collector status:
+            {chr(10).join(status_lines)}
+
+            Triage Steps:
+              1. Check user_context.json for user's description and app
+              2. Review manifest.json for failed collectors
+              3. Review cpu_memory.json and processes.json for saturation
+              4. Review gpu_info.json and temperatures.json for throttling
+              5. Review disks.json and network.json for I/O/connectivity issues
+        """
+        ).strip()
+        + "\n"
+    )
+
+
 def zip_snapshot(snap_dir: Path) -> Path:
-    """Create a ZIP archive of the snapshot directory.
-
-    Args:
-        snap_dir: Path to snapshot directory.
-
-    Returns:
-        Path to created ZIP file.
-    """
+    """Create a ZIP archive of the snapshot directory."""
     print("Creating ZIP archive...")
     zip_path = snap_dir.parent / f"{snap_dir.name}.zip"
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -221,11 +297,7 @@ def zip_snapshot(snap_dir: Path) -> Path:
 
 
 def reveal_in_file_manager(path: Path) -> None:
-    """Open file manager and highlight the specified file.
-
-    Args:
-        path: Path to file to reveal.
-    """
+    """Open file manager and highlight the specified file."""
     system = platform.system()
     if system == "Darwin":
         subprocess.run(["open", "-R", str(path)], check=False)  # nosec B603, B607
@@ -235,14 +307,9 @@ def reveal_in_file_manager(path: Path) -> None:
         print(f"Please locate this file manually: {path}")
 
 
-def open_email_draft(zip_path: Path, config: Dict[str, Any]) -> None:
-    """Open default email client with pre-filled support email.
-
-    Args:
-        zip_path: Path to the ZIP file to reference.
-        config: Configuration dict.
-    """
-    subject = f"{config['studio_name']} Performance Snapshot"
+def open_email_draft(zip_path: Path, config: Config) -> None:
+    """Open default email client with pre-filled support email."""
+    subject = f"{config.studio_name} Performance Snapshot"
     body = (
         "A performance snapshot has been created.\n\n"
         f"Snapshot file: {zip_path.name}\n"
@@ -251,22 +318,20 @@ def open_email_draft(zip_path: Path, config: Dict[str, Any]) -> None:
     )
 
     mailto_link = (
-        f"mailto:{config['support_email']}"
+        f"mailto:{config.support_email}"
         f"?subject={quote(subject)}"
         f"&body={quote(body)}"
     )
 
     system = platform.system()
     try:
-        if system == "Darwin":  # macOS
-            # Try to open with Mail.app specifically, fallback to default handler
+        if system == "Darwin":
             subprocess.run(["open", "-a", "Mail", mailto_link], check=True)  # nosec B603, B607
-        elif system == "Windows":  # Windows
+        elif system == "Windows":
             subprocess.run(["start", mailto_link], shell=True, check=True)  # nosec B602, B607
-        elif system == "Linux":  # Linux
+        elif system == "Linux":
             subprocess.run(["xdg-open", mailto_link], check=True)  # nosec B603, B607
         else:
-            # Fallback for other systems or if specific commands fail
             webbrowser.open(mailto_link)
     except subprocess.CalledProcessError as e:
         print(f"Error opening mail client: {e}")
@@ -281,3 +346,24 @@ def open_email_draft(zip_path: Path, config: Dict[str, Any]) -> None:
         print(f"An unexpected error occurred while opening mail client: {e}")
         print("Attempting fallback with webbrowser module...")
         webbrowser.open(mailto_link)
+
+
+def post_process_snapshot(zip_path: Path, config: Config) -> None:
+    """Run snapshot post-processing side effects."""
+    reveal_in_file_manager(zip_path)
+    open_email_draft(zip_path, config)
+
+
+def create_snapshot(config: Config) -> Path:
+    """Legacy convenience wrapper for the complete snapshot flow."""
+    bundle = collect_snapshot_data(config)
+    user_context = prompt_user_context()
+    bundle = SnapshotBundle(
+        manifest=bundle.manifest,
+        collectors=bundle.collectors,
+        user_context=user_context,
+    )
+    snap_dir = write_snapshot(bundle, config)
+    print()
+    print("Snapshot collection complete!")
+    return snap_dir

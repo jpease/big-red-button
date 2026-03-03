@@ -49,13 +49,13 @@ def test_config_precedence(tmp_path, monkeypatch):
     # 1. Test CWD priority
     # When both exist, CWD should win
     config = load_config(config_path=None)
-    assert config["studio_name"] == "CWD Studio"
+    assert config.studio_name == "CWD Studio"
 
     # 2. Test Home fallback
     # Remove CWD config, should fall back to Home
     (cwd_dir / "config.toml").unlink()
     config = load_config(config_path=None)
-    assert config["studio_name"] == "Home Studio"
+    assert config.studio_name == "Home Studio"
 
 
 # 2. Privacy Sanitization Test

@@ -2,13 +2,15 @@
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Optional
 
 # TOML support: use tomllib (Python 3.11+) or tomli (older versions)
 try:
     import tomllib  # type: ignore[import-not-found]
 except ModuleNotFoundError:
     import tomli as tomllib  # type: ignore[import-not-found]
+
+from .models import Config
 
 DEFAULT_CONFIG_TEMPLATE = """# Big Red Button Configuration
 # =============================
@@ -101,7 +103,7 @@ def init_config(target_path: Path) -> None:
     print("Please edit this file with your studio settings.")
 
 
-def load_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
+def load_config(config_path: Optional[Path] = None) -> Config:
     """Load configuration from config.toml file.
 
     Args:
@@ -151,15 +153,10 @@ def load_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
         sys.exit(1)
 
     with open(config_path, "rb") as f:
-        config: Dict[str, Any] = tomllib.load(f)
+        raw_config = tomllib.load(f)
 
-    # Set defaults
-    if config.get("snapshot_root") is None:
-        config["snapshot_root"] = str(Path.home() / "SupportSnapshots")
-
-    config.setdefault("max_processes", 30)
-    config.setdefault("cpu_sample_count", 10)
-    config.setdefault("cpu_sample_interval", 1.0)
-    config.setdefault("storage_hosts", [])
-
-    return config
+    try:
+        return Config.from_dict(raw_config)
+    except ValueError as e:
+        print(f"ERROR: invalid config at {config_path}: {e}")
+        sys.exit(1)

@@ -2,6 +2,8 @@
 
 import os
 import platform
+from glob import glob
+from pathlib import Path
 from typing import Any, Dict
 
 from ..utils import safe_run
@@ -28,15 +30,9 @@ def detect_installed_apps() -> Dict[str, Any]:
         }
 
         for app_name, path_pattern in app_paths.items():
-            result = safe_run(
-                [
-                    "bash",
-                    "-c",
-                    f"ls -d {path_pattern} " f"2>/dev/null | head -1",
-                ]
-            )
-            if result["returncode"] == 0 and result["stdout"].strip():
-                app_path = result["stdout"].strip()
+            matched_paths = sorted(glob(path_pattern))
+            if matched_paths:
+                app_path = matched_paths[0]
                 # Try to get version
                 version_result = safe_run(
                     ["mdls", "-name", "kMDItemVersion", app_path]
@@ -47,7 +43,7 @@ def detect_installed_apps() -> Dict[str, Any]:
                     else "unknown"
                 )
                 apps[app_name] = {
-                    "path": app_path,
+                    "path": str(Path(app_path)),
                     "version": version,
                 }
 

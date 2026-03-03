@@ -26,12 +26,12 @@ cpu_sample_interval = 2.0
     try:
         config = load_config(config_path)
 
-        assert config["support_email"] == "test@example.com"
-        assert config["studio_name"] == "Test Studio"
-        assert config["storage_hosts"] == ["host1", "host2"]
-        assert config["max_processes"] == 50
-        assert config["cpu_sample_count"] == 5
-        assert config["cpu_sample_interval"] == 2.0
+        assert config.support_email == "test@example.com"
+        assert config.studio_name == "Test Studio"
+        assert config.storage_hosts == ["host1", "host2"]
+        assert config.max_processes == 50
+        assert config.cpu_sample_count == 5
+        assert config.cpu_sample_interval == 2.0
     finally:
         config_path.unlink()
 
@@ -50,11 +50,11 @@ studio_name = "Test Studio"
     try:
         config = load_config(config_path)
 
-        assert config["max_processes"] == 30
-        assert config["cpu_sample_count"] == 10
-        assert config["cpu_sample_interval"] == 1.0
-        assert config["storage_hosts"] == []
-        assert "SupportSnapshots" in config["snapshot_root"]
+        assert config.max_processes == 30
+        assert config.cpu_sample_count == 10
+        assert config.cpu_sample_interval == 1.0
+        assert config.storage_hosts == []
+        assert "SupportSnapshots" in str(config.snapshot_root)
     finally:
         config_path.unlink()
 

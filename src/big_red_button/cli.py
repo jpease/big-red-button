@@ -6,10 +6,12 @@ import traceback
 from pathlib import Path
 
 from .config import init_config, load_config
+from .models import SnapshotBundle
 from .snapshot import (
-    create_snapshot,
-    open_email_draft,
-    reveal_in_file_manager,
+    collect_snapshot_data,
+    prompt_user_context,
+    post_process_snapshot,
+    write_snapshot,
     zip_snapshot,
 )
 
@@ -35,8 +37,17 @@ def main() -> None:
         # Load config
         config = load_config()
 
-        # Create snapshot
-        snap_dir = create_snapshot(config)
+        # Collect snapshot data
+        bundle = collect_snapshot_data(config)
+        user_context = prompt_user_context()
+        bundle = SnapshotBundle(
+            manifest=bundle.manifest,
+            collectors=bundle.collectors,
+            user_context=user_context,
+        )
+
+        # Write snapshot
+        snap_dir = write_snapshot(bundle, config)
 
         # Create ZIP
         zip_path = zip_snapshot(snap_dir)
@@ -47,11 +58,8 @@ def main() -> None:
         print("=" * 70)
         print()
 
-        # Reveal in file manager
-        reveal_in_file_manager(zip_path)
-
-        # Open email client
-        open_email_draft(zip_path, config)
+        # Post-process side effects
+        post_process_snapshot(zip_path, config)
 
         print(
             "Done! Please attach the snapshot ZIP to the email that "
