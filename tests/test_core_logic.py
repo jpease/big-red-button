@@ -39,11 +39,12 @@ def test_config_precedence(tmp_path, monkeypatch):
 
     # Create different configs
     (cwd_dir / "config.toml").write_text(
-        'studio_name = "CWD Studio"', encoding="utf-8"
+        'support_email = "a@b.c"\nstudio_name = "CWD Studio"', encoding="utf-8"
     )
     (home_dir / ".config" / "big-red-button").mkdir(parents=True)
     (home_dir / ".config" / "big-red-button" / "config.toml").write_text(
-        'studio_name = "Home Studio"', encoding="utf-8"
+        'support_email = "a@b.c"\nstudio_name = "Home Studio"',
+        encoding="utf-8",
     )
 
     # 1. Test CWD priority
