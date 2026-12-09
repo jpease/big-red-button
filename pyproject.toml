@@ -4,7 +4,7 @@ requires = ["setuptools>=61.0", "wheel"]
 
 [project]
 authors = [
-  {name = "Justin Pease", email = "536+jpease@users.noreply.github.com"}
+  { name = "Justin Pease", email = "536+jpease@users.noreply.github.com" }
 ]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -26,7 +26,7 @@ dependencies = [
 ]
 description = "Performance snapshot tool for creative workstations"
 keywords = ["performance", "monitoring", "snapshot", "diagnostics"]
-license = {file = "LICENSE"}
+license = { file = "LICENSE" }
 name = "big-red-button"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -45,6 +45,7 @@ dev = [
   "mypy>=1.0.0",
   "build>=1.2.0",
   "twine>=5.0.0",
+  "pip-audit>=2.7.0",
   "types-psutil>=5.9.0",
   "types-pywin32>=305"
 ]

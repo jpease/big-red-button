@@ -45,6 +45,29 @@ We use modern Python tooling:
 - **ruff** - Fast linter and formatter (replaces black, flake8, isort)
 - **bandit** - Security vulnerability scanner
 - **pre-commit** - Automated checks before commits
+- **just** - Task runner for common development checks
+
+### Just Commands (Recommended)
+
+If you have `just` installed, use these shortcuts:
+
+```bash
+# Show available commands
+just
+
+# Run tests
+just test
+
+# Run quality hooks
+just quality
+
+# Run security and dependency checks
+just security
+just deps-audit
+
+# Run full local verification before push
+just prepush
+```
 
 ### Running Code Quality Checks
 
@@ -144,6 +167,9 @@ bandit -c pyproject.toml -r src/
 
 # Or run everything
 pre-commit run --all-files
+
+# Or via task runner
+just check
 ```
 
 ### 5. Commit Changes
