@@ -1,6 +1,6 @@
 """Process information collector."""
 
-from typing import Any, Dict
+from typing import Any
 
 import psutil
 
@@ -20,7 +20,7 @@ def sanitize_cmdline(cmdline: Any) -> Any:
     return cmdline
 
 
-def collect_processes(max_processes: int = 30) -> Dict[str, Any]:
+def collect_processes(max_processes: int = 30) -> dict[str, Any]:
     """Collect information about running processes.
 
     Args:
@@ -59,11 +59,11 @@ def collect_processes(max_processes: int = 30) -> Dict[str, Any]:
         )
 
     # Sort by CPU descending, take top N
-    procs.sort(key=lambda x: (x["cpu_percent"] or 0), reverse=True)
+    procs.sort(key=lambda x: x["cpu_percent"] or 0, reverse=True)
     top_cpu = procs[:max_processes]
 
     # Also get top by memory
-    procs.sort(key=lambda x: (x["rss"] or 0), reverse=True)
+    procs.sort(key=lambda x: x["rss"] or 0, reverse=True)
     top_mem = procs[:max_processes]
 
     return {

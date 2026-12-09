@@ -41,11 +41,17 @@ def test_collect_cpu_memory(monkeypatch):
         "cpu_percent",
         lambda interval=None, percpu=False: [10.0, 20.0] if percpu else 15.0,
     )
-    monkeypatch.setattr(cpu_memory.psutil, "cpu_count", lambda logical=True: 8 if logical else 4)
+    monkeypatch.setattr(
+        cpu_memory.psutil,
+        "cpu_count",
+        lambda logical=True: 8 if logical else 4,
+    )
     monkeypatch.setattr(
         cpu_memory.psutil,
         "virtual_memory",
-        lambda: SimpleNamespace(total=100, available=60, used=40, free=20, percent=40.0),
+        lambda: SimpleNamespace(
+            total=100, available=60, used=40, free=20, percent=40.0
+        ),
     )
     monkeypatch.setattr(
         cpu_memory.psutil,
@@ -64,7 +70,11 @@ def test_collect_disks(monkeypatch):
     monkeypatch.setattr(
         disks.psutil,
         "disk_partitions",
-        lambda all=True: [SimpleNamespace(device="disk0", mountpoint="/", fstype="apfs", opts="rw")],
+        lambda all=True: [
+            SimpleNamespace(
+                device="disk0", mountpoint="/", fstype="apfs", opts="rw"
+            )
+        ],
     )
     monkeypatch.setattr(
         disks.psutil,
@@ -111,7 +121,9 @@ def test_collect_network(monkeypatch):
     monkeypatch.setattr(
         network.psutil,
         "net_if_stats",
-        lambda: {"en0": SimpleNamespace(isup=True, duplex=2, speed=1000, mtu=1500)},
+        lambda: {
+            "en0": SimpleNamespace(isup=True, duplex=2, speed=1000, mtu=1500)
+        },
     )
     monkeypatch.setattr(
         network.psutil,
@@ -133,7 +145,12 @@ def test_collect_network(monkeypatch):
     monkeypatch.setattr(
         network,
         "safe_run",
-        lambda cmd, timeout=10: {"returncode": 0, "stdout": "pong", "stderr": "", "cmd": cmd},
+        lambda cmd, timeout=10: {
+            "returncode": 0,
+            "stdout": "pong",
+            "stderr": "",
+            "cmd": cmd,
+        },
     )
 
     info = network.collect_network(["storage.local"])
@@ -165,7 +182,9 @@ def test_collect_processes(monkeypatch):
             }
         ),
     ]
-    monkeypatch.setattr(processes.psutil, "process_iter", lambda attrs=None: fake_procs)
+    monkeypatch.setattr(
+        processes.psutil, "process_iter", lambda attrs=None: fake_procs
+    )
 
     info = processes.collect_processes(max_processes=1)
 
@@ -179,7 +198,12 @@ def test_collect_gpu_info(monkeypatch):
     monkeypatch.setattr(
         gpu,
         "safe_run",
-        lambda cmd, timeout=5: {"returncode": 0, "stdout": "ok", "stderr": "", "cmd": cmd},
+        lambda cmd, timeout=5: {
+            "returncode": 0,
+            "stdout": "ok",
+            "stderr": "",
+            "cmd": cmd,
+        },
     )
 
     info = gpu.collect_gpu_info()
@@ -196,14 +220,21 @@ def test_collect_temperatures(monkeypatch):
         "sensors_temperatures",
         lambda: {
             "coretemp": [
-                SimpleNamespace(label="CPU", current=50.0, high=90.0, critical=100.0)
+                SimpleNamespace(
+                    label="CPU", current=50.0, high=90.0, critical=100.0
+                )
             ]
         },
     )
     monkeypatch.setattr(
         temperatures,
         "safe_run",
-        lambda cmd, timeout=3: {"returncode": 0, "stdout": "thermal", "stderr": "", "cmd": cmd},
+        lambda cmd, timeout=3: {
+            "returncode": 0,
+            "stdout": "thermal",
+            "stderr": "",
+            "cmd": cmd,
+        },
     )
 
     info = temperatures.collect_temperatures()
@@ -217,7 +248,12 @@ def test_collect_foreground_app(monkeypatch):
     monkeypatch.setattr(
         foreground_app,
         "safe_run",
-        lambda cmd: {"returncode": 0, "stdout": "Finder\n", "stderr": "", "cmd": cmd},
+        lambda cmd: {
+            "returncode": 0,
+            "stdout": "Finder\n",
+            "stderr": "",
+            "cmd": cmd,
+        },
     )
 
     info = foreground_app.collect_foreground_app()
@@ -242,7 +278,12 @@ def test_detect_installed_apps(monkeypatch):
     monkeypatch.setattr(
         installed_apps,
         "safe_run",
-        lambda cmd: {"returncode": 0, "stdout": "kMDItemVersion = \"1.0\"", "stderr": "", "cmd": cmd},
+        lambda cmd: {
+            "returncode": 0,
+            "stdout": 'kMDItemVersion = "1.0"',
+            "stderr": "",
+            "cmd": cmd,
+        },
     )
 
     info = installed_apps.detect_installed_apps()

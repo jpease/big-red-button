@@ -1,20 +1,20 @@
 """System temperature collector."""
 
 import platform
-from typing import Any, Dict
+from typing import Any
 
 import psutil
 
 from ..utils import safe_run
 
 
-def collect_temperatures() -> Dict[str, Any]:
+def collect_temperatures() -> dict[str, Any]:
     """Collect system temperature information if available.
 
     Returns:
         Dict containing temperature readings.
     """
-    temps: Dict[str, Any] = {}
+    temps: dict[str, Any] = {}
     try:
         if hasattr(psutil, "sensors_temperatures"):
             sensors = psutil.sensors_temperatures()

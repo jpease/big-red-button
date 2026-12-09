@@ -4,12 +4,12 @@ import os
 import platform
 from glob import glob
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from ..utils import safe_run
 
 
-def detect_installed_apps() -> Dict[str, Any]:
+def detect_installed_apps() -> dict[str, Any]:
     """Detect installed creative applications and their versions.
 
     Returns:

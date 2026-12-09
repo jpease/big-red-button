@@ -4,12 +4,12 @@ import getpass
 import platform
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any
 
 import psutil
 
 
-def collect_system_info() -> Dict[str, Any]:
+def collect_system_info() -> dict[str, Any]:
     """Collect basic system and platform information.
 
     Returns:

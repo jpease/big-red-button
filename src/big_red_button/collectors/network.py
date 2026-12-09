@@ -1,14 +1,14 @@
 """Network and storage connectivity collector."""
 
 import platform
-from typing import Any, Dict, List
+from typing import Any
 
 import psutil
 
 from ..utils import safe_run
 
 
-def collect_network(storage_hosts: List[str]) -> Dict[str, Any]:
+def collect_network(storage_hosts: list[str]) -> dict[str, Any]:
     """Collect network interface and connectivity information.
 
     Args:

@@ -236,6 +236,7 @@ Example:
 
 from typing import Any, Dict
 
+
 def collect_new_metric() -> Dict[str, Any]:
     """Collect new metric information.
 

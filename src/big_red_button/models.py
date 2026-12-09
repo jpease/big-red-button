@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class Config:
     cpu_sample_interval: float = 1.0
 
     @classmethod
-    def from_dict(cls, raw: Dict[str, Any]) -> "Config":
+    def from_dict(cls, raw: dict[str, Any]) -> Config:
         support_email = str(raw.get("support_email", "")).strip()
         studio_name = str(raw.get("studio_name", "")).strip()
 
@@ -49,7 +49,7 @@ class Config:
             cpu_sample_interval=float(raw.get("cpu_sample_interval", 1.0)),
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["snapshot_root"] = str(self.snapshot_root)
         return data
@@ -61,11 +61,11 @@ class CollectorResult:
 
     ok: bool
     data: Any
-    error: Optional[str]
+    error: str | None
     duration_ms: int
     collector_version: str = "1"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "ok": self.ok,
             "data": self.data,
@@ -83,12 +83,16 @@ class SnapshotManifest:
     host: str
     platform: str
     studio_name: str
-    collector_files: Dict[str, str]
+    collector_files: dict[str, str]
 
     @classmethod
     def create(
-        cls, studio_name: str, host: str, platform_name: str, collector_files: Dict[str, str]
-    ) -> "SnapshotManifest":
+        cls,
+        studio_name: str,
+        host: str,
+        platform_name: str,
+        collector_files: dict[str, str],
+    ) -> SnapshotManifest:
         return cls(
             created_at_utc=datetime.now(timezone.utc).isoformat(),
             host=host,
@@ -97,7 +101,7 @@ class SnapshotManifest:
             collector_files=collector_files,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -106,10 +110,10 @@ class SnapshotBundle:
     """In-memory snapshot bundle prior to disk write/post-processing."""
 
     manifest: SnapshotManifest
-    collectors: Dict[str, CollectorResult]
-    user_context: Dict[str, Any]
+    collectors: dict[str, CollectorResult]
+    user_context: dict[str, Any]
 
-    def to_manifest_dict(self) -> Dict[str, Any]:
+    def to_manifest_dict(self) -> dict[str, Any]:
         manifest = self.manifest.to_dict()
         manifest["collectors"] = {
             name: result.to_dict() for name, result in self.collectors.items()

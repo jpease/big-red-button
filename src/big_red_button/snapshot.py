@@ -8,10 +8,11 @@ import textwrap
 import time
 import webbrowser
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import quote
 
 from . import collectors
@@ -65,7 +66,9 @@ COLLECTOR_REGISTRY: tuple[CollectorSpec, ...] = (
     CollectorSpec(
         name="processes",
         filename="processes.json",
-        runner=lambda config: collectors.collect_processes(config.max_processes),
+        runner=lambda config: collectors.collect_processes(
+            config.max_processes
+        ),
         required=True,
         timeout_seconds=20,
     ),

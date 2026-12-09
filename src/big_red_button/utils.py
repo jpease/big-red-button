@@ -3,10 +3,10 @@
 import json
 import subprocess  # nosec B404
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 
-def safe_run(cmd: List[str], timeout: int = 5) -> Dict[str, Any]:
+def safe_run(cmd: list[str], timeout: int = 5) -> dict[str, Any]:
     """Run a command and capture stdout/stderr without raising exceptions.
 
     Args:

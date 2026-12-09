@@ -1,14 +1,14 @@
 """Foreground application detector."""
 
 import platform
-from typing import Any, Dict
+from typing import Any
 
 import psutil
 
 from ..utils import safe_run
 
 
-def collect_foreground_app() -> Dict[str, Any]:
+def collect_foreground_app() -> dict[str, Any]:
     """Detect the foreground application.
 
     Returns:

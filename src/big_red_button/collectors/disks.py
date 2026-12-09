@@ -1,11 +1,11 @@
 """Disk and I/O information collector."""
 
-from typing import Any, Dict
+from typing import Any
 
 import psutil
 
 
-def collect_disks() -> Dict[str, Any]:
+def collect_disks() -> dict[str, Any]:
     """Collect disk partition and I/O information.
 
     Returns:
@@ -37,7 +37,7 @@ def collect_disks() -> Dict[str, Any]:
         )
 
     # Disk I/O counters
-    io_counters: Dict[str, Any] = {}
+    io_counters: dict[str, Any] = {}
     try:
         counters = psutil.disk_io_counters(perdisk=True)
         if counters:

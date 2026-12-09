@@ -22,9 +22,7 @@ def should_check(path: Path) -> bool:
     if not path.exists() or not path.is_file():
         return False
     # Skip this checker file so term definitions don't self-trigger.
-    if path.as_posix() == "scripts/check_no_ai_mentions.py":
-        return False
-    return True
+    return path.as_posix() != "scripts/check_no_ai_mentions.py"
 
 
 def find_matches(path: Path) -> list[tuple[int, str, str]]:

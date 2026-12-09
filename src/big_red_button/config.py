@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-from typing import Optional
 
 # TOML support: use tomllib (Python 3.11+) or tomli (older versions)
 try:
@@ -103,7 +102,7 @@ def init_config(target_path: Path) -> None:
     print("Please edit this file with your studio settings.")
 
 
-def load_config(config_path: Optional[Path] = None) -> Config:
+def load_config(config_path: Path | None = None) -> Config:
     """Load configuration from config.toml file.
 
     Args:

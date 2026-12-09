@@ -1,19 +1,19 @@
 """GPU information collector."""
 
 import platform
-from typing import Any, Dict
+from typing import Any
 
 from ..utils import safe_run
 
 
-def collect_gpu_info() -> Dict[str, Any]:
+def collect_gpu_info() -> dict[str, Any]:
     """Collect GPU information across platforms.
 
     Returns:
         Dict containing GPU details.
     """
     system = platform.system()
-    gpu_info: Dict[str, Any] = {"platform": system}
+    gpu_info: dict[str, Any] = {"platform": system}
 
     # Try nvidia-smi for NVIDIA GPUs
     nvidia_smi = safe_run(

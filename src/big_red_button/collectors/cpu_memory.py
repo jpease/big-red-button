@@ -1,14 +1,14 @@
 """CPU and memory information collector."""
 
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any
 
 import psutil
 
 
 def collect_cpu_memory(
     sample_count: int = 10, sample_interval: float = 1.0
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Collect CPU and memory statistics with multiple samples.
 
     Args:

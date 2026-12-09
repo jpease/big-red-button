@@ -9,8 +9,8 @@ from .config import init_config, load_config
 from .models import SnapshotBundle
 from .snapshot import (
     collect_snapshot_data,
-    prompt_user_context,
     post_process_snapshot,
+    prompt_user_context,
     write_snapshot,
     zip_snapshot,
 )
